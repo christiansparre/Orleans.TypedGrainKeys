@@ -1,7 +1,6 @@
 # Simple but powerful: Complex and strongly typed Orleans grain keys
 
-> [!WARNING]
-> This library is experimental. The API and the key format may still change in breaking ways, so be careful about storing keys or relying on it in production.
+> **Warning:** This library is experimental. The API and the key format may still change in breaking ways, so be careful about storing keys or relying on it in production.
 
 In Orleans grains are identified by grain keys. These can be strings, integers and guids. In addition, Orleans also supports "key" extensions to create two part component keys ex. 42 with a key extension of "foo".
 
