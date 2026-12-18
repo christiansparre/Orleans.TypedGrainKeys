@@ -13,8 +13,6 @@ When my team started working on a new multi tenant SaaS platform we quickly real
 
 This repository contains a pretty complete set of tools that are very close to the implementation we ended up with. I would even say that I would probably go with this approach if I could and we might find time to refactor.
 
-_There is a couple of pitfalls that you should consider. Take a look at the end of this readme for some of my thoughts._
-
 ## Installing
 
 The package is published as a prerelease:
@@ -191,17 +189,3 @@ The writer and reader apply the same encoding as generated keys. `TypedGrainKeyW
 A hand-written key doesn't get the generated `GetGrain` extension. Use `grainFactory.GetGrain<IUserGrain>(UserGrainKey.Format(key))` instead.
 
 When `GrainKeyName` returns a constant, like `"user"` or a `const` field, the generator lists the hand-written key's name in its assembly, so it's included in the duplicate name checks. Otherwise, add `[assembly: GrainKeyName("user", typeof(UserGrainKey))]` yourself, with the same name.
-
-## Things to consider when using this approach
-
-While I think these tools are quite powerful and makes working with complex grain keys pretty easy there is a couple of things to consider.
-
-Underneath, a typed key is still an Orleans string key. The generated `GetGrain` extension and the key names cover the common mistakes: passing the wrong key type doesn't compile, and a key of another type, or with the same parts but a different name, fails to decode. But nothing stops code from calling `GetGrain<IUserGrain>("foo-bar")` directly. The analyzer warns about it (`TGK011`), but if it happens anyway, the grain throws a `GrainKeyFormatException` when it decodes its key.
-
-The name and the encoding are part of every grain's identity. Changing a key's name, or the order or types of its parameters, means existing grains, and any state or references stored under their keys, can no longer be found with the new key.
-
-## Let me know what you think
-
-Please feel free to reach out, I'm on the Orleans Discord at https://aka.ms/orleans-discord
-
-You can also reach me on X at https://twitter.com/chrsparre
