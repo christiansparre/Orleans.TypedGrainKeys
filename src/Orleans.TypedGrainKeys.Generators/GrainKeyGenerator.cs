@@ -15,8 +15,13 @@ public sealed class GrainKeyGenerator : IIncrementalGenerator
 {
     internal const string GrainKeyAttributeName = "Orleans.GrainKeyAttribute";
 
+    internal const string TypedGrainKeyInterfaceMetadataName = "Orleans.ITypedGrainKey`1";
+
     /// <summary>The name of the parsing step, used by tests to verify incremental caching.</summary>
     public const string TrackingName = "GrainKeys";
+
+    /// <summary>The name of the step that finds hand-written keys, used by tests to verify incremental caching.</summary>
+    public const string HandWrittenTrackingName = "HandWrittenGrainKeys";
 
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
@@ -38,6 +43,76 @@ public sealed class GrainKeyGenerator : IIncrementalGenerator
                 spc.AddSource($"{key.FullyQualifiedName.Replace("global::", "")}.GrainKey.g.cs", GrainKeyEmitter.Emit(key));
             }
         });
+
+        // Hand-written keys get no implementation, only an entry in the assembly's list of grain key names.
+        var handWritten = context.SyntaxProvider.CreateSyntaxProvider(
+            predicate: static (node, _) => node is PropertyDeclarationSyntax { Identifier.ValueText: "GrainKeyName" } property
+                && property.Modifiers.Any(SyntaxKind.StaticKeyword),
+            transform: static (ctx, ct) => ParseHandWritten(ctx, ct))
+            .Where(static key => key is not null)
+            .WithTrackingName(HandWrittenTrackingName);
+
+        context.RegisterSourceOutput(handWritten, static (spc, key) =>
+            spc.AddSource(key!.HintName, GrainKeyEmitter.EmitNameAttribute(key)));
+    }
+
+    /// <summary>
+    /// Finds a hand-written <c>ITypedGrainKey&lt;T&gt;</c> whose <c>GrainKeyName</c> returns a constant, and that an
+    /// assembly attribute can refer to. Anything else is skipped: its author can add the attribute by hand.
+    /// </summary>
+    private static HandWrittenKeyModel? ParseHandWritten(GeneratorSyntaxContext context, CancellationToken cancellationToken)
+    {
+        var property = (PropertyDeclarationSyntax)context.Node;
+        if (context.SemanticModel.GetDeclaredSymbol(property, cancellationToken) is not IPropertySymbol { IsStatic: true, Type.SpecialType: SpecialType.System_String } symbol)
+        {
+            return null;
+        }
+
+        var type = symbol.ContainingType;
+        var typedGrainKey = context.SemanticModel.Compilation.GetTypeByMetadataName(TypedGrainKeyInterfaceMetadataName);
+        if (typedGrainKey is null
+            || !IsReachableFromAssemblyAttribute(type)
+            || type.GetAttributes().Any(a => a.AttributeClass?.ToDisplayString() == GrainKeyAttributeName)
+            || !type.AllInterfaces.Any(i => SymbolEqualityComparer.Default.Equals(i.OriginalDefinition, typedGrainKey)
+                && SymbolEqualityComparer.Default.Equals(i.TypeArguments[0], type)))
+        {
+            return null;
+        }
+
+        var expression = property.ExpressionBody?.Expression
+            ?? property.Initializer?.Value
+            ?? property.AccessorList?.Accessors.FirstOrDefault(a => a.IsKind(SyntaxKind.GetAccessorDeclaration)) switch
+            {
+                { ExpressionBody: { } body } => body.Expression,
+                { Body.Statements: { Count: 1 } statements } when statements[0] is ReturnStatementSyntax { Expression: { } returned } => returned,
+                _ => null
+            };
+
+        if (expression is null
+            || context.SemanticModel.GetConstantValue(expression, cancellationToken) is not { HasValue: true, Value: string name }
+            || !IsValidName(name))
+        {
+            return null;
+        }
+
+        var fullyQualifiedName = type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
+        return new HandWrittenKeyModel(fullyQualifiedName, name, $"{fullyQualifiedName.Replace("global::", "")}.GrainKeyName.g.cs");
+    }
+
+    /// <summary>Whether <c>typeof</c> in an assembly attribute can name the type: it must not be generic, file-local or private.</summary>
+    private static bool IsReachableFromAssemblyAttribute(INamedTypeSymbol type)
+    {
+        for (var current = type; current is not null; current = current.ContainingType)
+        {
+            if (current.IsGenericType
+                || current.IsFileLocal
+                || current.DeclaredAccessibility is not (Accessibility.Public or Accessibility.Internal or Accessibility.ProtectedOrInternal))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static ParseResult Parse(GeneratorAttributeSyntaxContext context, CancellationToken cancellationToken)

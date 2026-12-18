@@ -90,6 +90,15 @@ internal static class DiagnosticDescriptors
         isEnabledByDefault: true,
         customTags: WellKnownDiagnosticTags.CompilationEnd);
 
+    public static readonly DiagnosticDescriptor DuplicateNameInReferences = new(
+        id: "TGK012",
+        title: "Grain key name is used by keys in more than one referenced assembly",
+        messageFormat: "The grain key name '{0}' is used by {1}. Give each key a unique name so their keys can't be mixed up.",
+        category: Category,
+        defaultSeverity: DiagnosticSeverity.Error,
+        isEnabledByDefault: true,
+        customTags: WellKnownDiagnosticTags.CompilationEnd);
+
     public static readonly DiagnosticDescriptor StringKeyForTypedGrain = new(
         id: "TGK011",
         title: "Use the typed key to get a grain with a typed key",
