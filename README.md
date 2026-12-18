@@ -1,7 +1,6 @@
 # Simple but powerful: Complex and strongly typed Orleans grain keys
 
-> [!WARNING]
-> This library is experimental. The API and the key format may still change in breaking ways, so be careful about storing keys or relying on it in production.
+> **Warning:** This library is experimental. The API and the key format may still change in breaking ways, so be careful about storing keys or relying on it in production.
 
 In Orleans grains are identified by grain keys. These can be strings, integers and guids. In addition, Orleans also supports "key" extensions to create two part component keys ex. 42 with a key extension of "foo".
 
@@ -13,7 +12,15 @@ When my team started working on a new multi tenant SaaS platform we quickly real
 
 This repository contains a pretty complete set of tools that are very close to the implementation we ended up with. I would even say that I would probably go with this approach if I could and we might find time to refactor.
 
-_There is a couple of pitfalls that you should consider. Take a look at the end of this readme for some of my thoughts._
+## Installing
+
+The package is published as a prerelease:
+
+```shell
+dotnet add package sparreio.Orleans.TypedGrainKeys --prerelease
+```
+
+Only the package name has the `sparreio` prefix. The types are in the `Orleans` namespace.
 
 ## Defining a grain key
 
@@ -32,7 +39,7 @@ That's all you write. A source generator, which ships in the package, generates 
 
 The key is encoded as its name followed by its parts, in the order of the parameters. The key above is encoded as `user|29820855-a114-41ba-a5b7-f9b08fdd8774|92197999`.
 
-The name makes keys of different types incompatible, even when they have the same parts: decoding `user|...` as an `OrderGrainKey` fails. Names must be unique, and can only contain letters, digits, `-`, `_` and `.`. Changing a name changes every encoded key of that type, so treat it like a database column name.
+The name makes keys of different types incompatible, even when they have the same parts: decoding `user|...` as an `OrderGrainKey` fails. Names must be unique, and can only contain letters, digits, `-`, `_` and `.`. Changing a name changes every encoded key of that type, so treat it like a database column name. The same goes for changing the order or types of the parameters: existing grains, and any state stored under their keys, can no longer be found with the new key.
 
 Keys don't convert to or from `string` implicitly, so a key can't silently be used where a plain string, or a key of another type, is expected.
 
@@ -181,17 +188,3 @@ The writer and reader apply the same encoding as generated keys. `TypedGrainKeyW
 A hand-written key doesn't get the generated `GetGrain` extension. Use `grainFactory.GetGrain<IUserGrain>(UserGrainKey.Format(key))` instead.
 
 When `GrainKeyName` returns a constant, like `"user"` or a `const` field, the generator lists the hand-written key's name in its assembly, so it's included in the duplicate name checks. Otherwise, add `[assembly: GrainKeyName("user", typeof(UserGrainKey))]` yourself, with the same name.
-
-## Things to consider when using this approach
-
-While I think these tools are quite powerful and makes working with complex grain keys pretty easy there is a couple of things to consider.
-
-Underneath, a typed key is still an Orleans string key. The generated `GetGrain` extension and the key names cover the common mistakes: passing the wrong key type doesn't compile, and a key of another type, or with the same parts but a different name, fails to decode. But nothing stops code from calling `GetGrain<IUserGrain>("foo-bar")` directly. The analyzer warns about it (`TGK011`), but if it happens anyway, the grain throws a `GrainKeyFormatException` when it decodes its key.
-
-The name and the encoding are part of every grain's identity. Changing a key's name, or the order or types of its parameters, means existing grains, and any state or references stored under their keys, can no longer be found with the new key.
-
-## Let me know what you think
-
-Please feel free to reach out, I'm on the Orleans Discord at https://aka.ms/orleans-discord
-
-You can also reach me on X at https://twitter.com/chrsparre
