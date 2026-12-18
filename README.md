@@ -40,7 +40,7 @@ That's all you write. A source generator, which ships in the package, generates 
 
 The key is encoded as its name followed by its parts, in the order of the parameters. The key above is encoded as `user|29820855-a114-41ba-a5b7-f9b08fdd8774|92197999`.
 
-The name makes keys of different types incompatible, even when they have the same parts: decoding `user|...` as an `OrderGrainKey` fails. Names must be unique, and can only contain letters, digits, `-`, `_` and `.`. Changing a name changes every encoded key of that type, so treat it like a database column name.
+The name makes keys of different types incompatible, even when they have the same parts: decoding `user|...` as an `OrderGrainKey` fails. Names must be unique, and can only contain letters, digits, `-`, `_` and `.`. Changing a name changes every encoded key of that type, so treat it like a database column name. The same goes for changing the order or types of the parameters: existing grains, and any state stored under their keys, can no longer be found with the new key.
 
 Keys don't convert to or from `string` implicitly, so a key can't silently be used where a plain string, or a key of another type, is expected.
 
