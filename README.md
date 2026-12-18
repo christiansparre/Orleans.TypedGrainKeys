@@ -15,6 +15,16 @@ This repository contains a pretty complete set of tools that are very close to t
 
 _There is a couple of pitfalls that you should consider. Take a look at the end of this readme for some of my thoughts._
 
+## Installing
+
+The package is published as a prerelease:
+
+```shell
+dotnet add package sparreio.Orleans.TypedGrainKeys --prerelease
+```
+
+Only the package name has the `sparreio` prefix. The types are in the `Orleans` namespace.
+
 ## Defining a grain key
 
 Mark a `partial record` (or `partial record struct`) with `[GrainKey]` and give it a name. Its positional parameters are the parts of the key:

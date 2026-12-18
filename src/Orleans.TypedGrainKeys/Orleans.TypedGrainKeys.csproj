@@ -2,7 +2,8 @@
 
 	<PropertyGroup>
 		<RootNamespace>Orleans</RootNamespace>
-		<PackageId>Orleans.TypedGrainKeys</PackageId>
+		<!-- Only the package is prefixed. The assembly and namespaces keep their names. -->
+		<PackageId>sparreio.Orleans.TypedGrainKeys</PackageId>
 		<Description>Strongly typed, composite string grain keys for Microsoft Orleans. Declare a key as a partial record with [GrainKey("name")], and a source generator writes the encoding, a cached Key property on partial grains and type-safe GetGrain extensions.</Description>
 		<PackageTags>orleans;grain;grain-key;composite-key;multi-tenant;source-generator</PackageTags>
 		<PackageReadmeFile>README.md</PackageReadmeFile>
