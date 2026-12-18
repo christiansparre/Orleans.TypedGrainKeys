@@ -39,6 +39,10 @@ internal sealed record KeyModel(
     bool IsReadOnly,
     EquatableArray<PartModel> Parts);
 
+/// <summary>A hand-written <c>ITypedGrainKey&lt;T&gt;</c> whose <c>GrainKeyName</c> is a constant.</summary>
+/// <param name="HintName">The generated file's name, unique per key type.</param>
+internal sealed record HandWrittenKeyModel(string FullyQualifiedName, string GrainKeyName, string HintName);
+
 internal sealed record DiagnosticModel(DiagnosticDescriptor Descriptor, Location? Location, EquatableArray<string> Arguments)
 {
     public Diagnostic ToDiagnostic() => Diagnostic.Create(Descriptor, Location, Arguments.Cast<object>().ToArray());

@@ -56,7 +56,20 @@ Mistakes in a key declaration show up as compile errors:
 | `TGK004` | the key is nested inside another type, generic or abstract |
 | `TGK005` | a parameter's type isn't supported, or is nullable |
 | `TGK009` | the key's name is empty or contains characters other than letters, digits, `-`, `_` and `.` |
-| `TGK010` | two keys in the same project have the same name |
+| `TGK010` | a key has the same name as another key in the same project or in a referenced assembly |
+| `TGK012` | keys in two referenced assemblies have the same name |
+
+### Unique names across projects
+
+Since every key's name must be unique among all the keys deployed together, prefer namespaced names such as `billing.invoice` over generic ones such as `invoice` once keys are spread over several projects.
+
+The generator lists every key's name in its assembly, as `[assembly: GrainKeyName("user", typeof(UserGrainKey))]`. The analyzer reads these lists from every referenced assembly, so your silo or client host project, which references all of your key projects, reports two keys with the same name as an error when it builds (`TGK012`), even when the projects that declare them don't reference each other.
+
+The compiler can't see assemblies that are only loaded at runtime, or services deployed separately into the same cluster. `GrainKeyNames` checks the same lists at runtime, from a unit test or at startup. It only reads assembly attributes, so it doesn't scan any types:
+
+```csharp
+GrainKeyNames.EnsureUnique(typeof(UserGrainKey).Assembly, typeof(InvoiceGrainKey).Assembly); // throws if two keys share a name
+```
 
 ### Supported types and canonical forms
 
@@ -165,7 +178,9 @@ public record UserGrainKey(Guid TenantId, int UserId) : ITypedGrainKey<UserGrain
 
 The writer and reader apply the same encoding as generated keys. `TypedGrainKeyWriter.Create<TKey>()` writes the key's name first, and `TypedGrainKeyReader.Create<TKey>()` checks and skips it, so you only handle the parts. Disposing the reader checks that every part was read. `TypedGrainKey.Format<TKey>`, `Parse<TKey>` and `TryParse<TKey>` work with any key.
 
-A hand-written key doesn't get the generated `GetGrain` extension or the duplicate name check (`TGK010`). Use `grainFactory.GetGrain<IUserGrain>(UserGrainKey.Format(key))` instead.
+A hand-written key doesn't get the generated `GetGrain` extension. Use `grainFactory.GetGrain<IUserGrain>(UserGrainKey.Format(key))` instead.
+
+When `GrainKeyName` returns a constant, like `"user"` or a `const` field, the generator lists the hand-written key's name in its assembly, so it's included in the duplicate name checks. Otherwise, add `[assembly: GrainKeyName("user", typeof(UserGrainKey))]` yourself, with the same name.
 
 ## Things to consider when using this approach
 

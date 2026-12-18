@@ -16,3 +16,4 @@ TGK008 | Orleans.TypedGrainKeys | Warning | Grain implements interfaces with dif
 TGK009 | Orleans.TypedGrainKeys | Error | Invalid grain key name
 TGK010 | Orleans.TypedGrainKeys | Error | Grain key name is used by another key
 TGK011 | Orleans.TypedGrainKeys | Warning | Use the typed key to get a grain with a typed key
+TGK012 | Orleans.TypedGrainKeys | Error | Grain key name is used by keys in more than one referenced assembly

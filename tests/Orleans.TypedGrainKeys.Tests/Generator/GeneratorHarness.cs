@@ -11,9 +11,12 @@ internal static class GeneratorHarness
 {
     private static readonly CSharpParseOptions ParseOptions = new(LanguageVersion.Latest);
 
+    // Leave out this test assembly: its own keys are listed in its [assembly: GrainKeyName] attributes, and the analyzer
+    // would report the snippets' keys as clashing with them.
     private static readonly MetadataReference[] References =
         ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
             .Split(Path.PathSeparator)
+            .Where(path => !string.Equals(path, typeof(GeneratorHarness).Assembly.Location, StringComparison.OrdinalIgnoreCase))
             .Append(typeof(GrainKeyAttribute).Assembly.Location)
             .Append(typeof(Grain).Assembly.Location)
             .Append(typeof(Grain<object>).Assembly.Location)
@@ -33,20 +36,42 @@ internal static class GeneratorHarness
             driver.GetRunResult().Results.SelectMany(r => r.GeneratedSources).Select(s => s.SourceText.ToString()).ToImmutableArray());
     }
 
-    /// <summary>Runs the generators, then the analyzer over the generated compilation, and returns the analyzer's diagnostics.</summary>
-    public static async Task<ImmutableArray<Diagnostic>> Analyze(string source)
+    /// <summary>
+    /// Runs the generators, then the analyzer over the generated compilation, and returns the analyzer's diagnostics.
+    /// <paramref name="references"/> are extra assemblies, such as ones built with <see cref="BuildLibrary"/>.
+    /// </summary>
+    public static async Task<ImmutableArray<Diagnostic>> Analyze(string source, params MetadataReference[] references)
     {
-        CreateDriver().RunGeneratorsAndUpdateCompilation(CreateCompilation(source), out var output, out _);
+        CreateDriver().RunGeneratorsAndUpdateCompilation(CreateCompilation(source, references: references), out var output, out _);
 
         return await output
             .WithAnalyzers([new GrainKeyAnalyzer()])
             .GetAnalyzerDiagnosticsAsync();
     }
 
-    public static CSharpCompilation CreateCompilation(string source) => CSharpCompilation.Create(
-        "GeneratorTests",
+    /// <summary>Runs the generators over <paramref name="source"/> and builds it into an assembly that other snippets can reference.</summary>
+    public static MetadataReference BuildLibrary(string assemblyName, string source, params MetadataReference[] references) =>
+        MetadataReference.CreateFromImage(BuildLibraryImage(assemblyName, source, references));
+
+    /// <summary>Like <see cref="BuildLibrary"/>, but returns the assembly's bytes, so a test can load it.</summary>
+    public static byte[] BuildLibraryImage(string assemblyName, string source, params MetadataReference[] references)
+    {
+        CreateDriver().RunGeneratorsAndUpdateCompilation(CreateCompilation(source, assemblyName, references), out var output, out _);
+
+        using var stream = new MemoryStream();
+        var result = output.Emit(stream);
+        if (!result.Success)
+        {
+            throw new InvalidOperationException($"{assemblyName} doesn't compile: {string.Join(Environment.NewLine, result.Diagnostics)}");
+        }
+
+        return stream.ToArray();
+    }
+
+    public static CSharpCompilation CreateCompilation(string source, string assemblyName = "GeneratorTests", params MetadataReference[] references) => CSharpCompilation.Create(
+        assemblyName,
         [CSharpSyntaxTree.ParseText(source, ParseOptions)],
-        References,
+        References.Concat(references),
         new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
 
     public static GeneratorDriver CreateDriver() => CSharpGeneratorDriver.Create(
