@@ -28,6 +28,22 @@ public class GrainKeyGeneratorTests
     }
 
     [Test]
+    public async Task Generated_Code_Is_Documented()
+    {
+        // Otherwise a project that generates XML docs gets warnings in code it can't edit.
+        var warnings = GeneratorHarness.DocumentationWarnings("""
+            using Orleans;
+            namespace App;
+            [GrainKey("user")] public partial record UserKey(System.Guid TenantId, int UserId);
+            [GrainKey("order")] public readonly partial record struct OrderKey(UserKey User, int OrderId);
+            public interface IUserGrain : IGrainWithTypedKey<UserKey>;
+            public partial class UserGrain : Grain, IUserGrain;
+            """);
+
+        await Assert.That(warnings.Select(w => w.GetMessage())).IsEmpty();
+    }
+
+    [Test]
     public async Task Generates_Code_For_Keys_In_The_Global_Namespace()
     {
         var run = GeneratorHarness.Run("""
