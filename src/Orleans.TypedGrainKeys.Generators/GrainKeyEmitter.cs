@@ -50,17 +50,21 @@ internal static class GrainKeyEmitter
         sb.AppendLine("        return ReadGrainKeyParts(reader);");
         sb.AppendLine("    }");
         sb.AppendLine();
+        sb.AppendLine("    /// <summary>Decodes an Orleans grain key string. The format provider is ignored: keys are always culture-invariant.</summary>");
+        sb.AppendLine("    /// <exception cref=\"global::Orleans.GrainKeyFormatException\">The key is not a valid encoded key of this type.</exception>");
         sb.AppendLine($"    public static {t} Parse(string s, global::System.IFormatProvider? provider) => Parse(s);");
         sb.AppendLine();
         sb.AppendLine("    /// <summary>Tries to decode an Orleans grain key string.</summary>");
         sb.AppendLine($"    public static bool TryParse([global::System.Diagnostics.CodeAnalysis.NotNullWhen(true)] string? key, [global::System.Diagnostics.CodeAnalysis.MaybeNullWhen(false)] out {t} result)");
         sb.AppendLine($"        => global::Orleans.TypedGrainKey.TryParse<{t}>(key, out result);");
         sb.AppendLine();
+        sb.AppendLine("    /// <summary>Tries to decode an Orleans grain key string. The format provider is ignored: keys are always culture-invariant.</summary>");
         sb.AppendLine($"    public static bool TryParse([global::System.Diagnostics.CodeAnalysis.NotNullWhen(true)] string? s, global::System.IFormatProvider? provider, [global::System.Diagnostics.CodeAnalysis.MaybeNullWhen(false)] out {t} result)");
         sb.AppendLine("        => TryParse(s, out result);");
         sb.AppendLine();
 
         // Part writers/readers. Public so keys in other assemblies can nest this key.
+        sb.AppendLine("    /// <summary>Writes the parts of the key, without its name. Used by keys that nest this one.</summary>");
         sb.AppendLine("    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]");
         sb.AppendLine($"    public static void WriteGrainKeyParts(global::Orleans.TypedGrainKeyWriter writer, {t} key)");
         sb.AppendLine("    {");
@@ -76,6 +80,7 @@ internal static class GrainKeyEmitter
 
         sb.AppendLine("    }");
         sb.AppendLine();
+        sb.AppendLine("    /// <summary>Reads the parts of the key, without its name. Used by keys that nest this one.</summary>");
         sb.AppendLine("    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]");
         sb.AppendLine($"    public static {t} ReadGrainKeyParts(global::Orleans.TypedGrainKeyReader reader)");
         sb.AppendLine("    {");

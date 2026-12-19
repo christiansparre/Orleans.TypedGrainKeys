@@ -36,6 +36,20 @@ internal static class GeneratorHarness
             driver.GetRunResult().Results.SelectMany(r => r.GeneratedSources).Select(s => s.SourceText.ToString()).ToImmutableArray());
     }
 
+    /// <summary>Runs the generators as a project that generates XML docs would, and returns the documentation warnings in the generated code.</summary>
+    public static ImmutableArray<Diagnostic> DocumentationWarnings(string source)
+    {
+        var parseOptions = ParseOptions.WithDocumentationMode(DocumentationMode.Diagnose);
+        var compilation = CreateCompilation("").RemoveAllSyntaxTrees().AddSyntaxTrees(CSharpSyntaxTree.ParseText(source, parseOptions));
+
+        CreateDriver(parseOptions).RunGeneratorsAndUpdateCompilation(compilation, out var output, out _);
+
+        // CS1570 to CS1591 are the compiler's XML documentation warnings.
+        return output.GetDiagnostics()
+            .Where(d => !compilation.ContainsSyntaxTree(d.Location.SourceTree!) && string.CompareOrdinal(d.Id, "CS1570") >= 0 && string.CompareOrdinal(d.Id, "CS1591") <= 0)
+            .ToImmutableArray();
+    }
+
     /// <summary>
     /// Runs the generators, then the analyzer over the generated compilation, and returns the analyzer's diagnostics.
     /// <paramref name="references"/> are extra assemblies, such as ones built with <see cref="BuildLibrary"/>.
@@ -74,9 +88,9 @@ internal static class GeneratorHarness
         References.Concat(references),
         new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
 
-    public static GeneratorDriver CreateDriver() => CSharpGeneratorDriver.Create(
+    public static GeneratorDriver CreateDriver(CSharpParseOptions? parseOptions = null) => CSharpGeneratorDriver.Create(
         generators: [new GrainKeyGenerator().AsSourceGenerator(), new TypedKeyGrainGenerator().AsSourceGenerator()],
-        parseOptions: ParseOptions,
+        parseOptions: parseOptions ?? ParseOptions,
         driverOptions: new GeneratorDriverOptions(IncrementalGeneratorOutputKind.None, trackIncrementalGeneratorSteps: true));
 }
 
